@@ -31,6 +31,12 @@ abstract class Basic
     protected $accessTokenErrorCode = ['40014', '40001', '41001', '42001'];
 
     /**
+     * accessToken缓存Key
+     * @var string
+     */
+    protected $accessTokenCacheKey;
+
+    /**
      * 构造函数
      * @access  public
      * @param   array   $config     配置参数
@@ -40,6 +46,7 @@ abstract class Basic
     {
         $this->config = new WechatOfficial($config);
         Cache::init();
+        $this->accessTokenCacheKey = "wechat_official_access_token_{$this->config->appId()}";
     }
 
     /**
@@ -50,9 +57,7 @@ abstract class Basic
      */
     protected function getAccessToken(): string
     {
-        $key = "wechat_official_access_token_{$this->config->appId()}";
-
-        $accessToken = Cache::get($key);
+        $accessToken = Cache::get($this->accessTokenCacheKey);
 
         if (!empty($accessToken)) return $accessToken;
 
@@ -62,7 +67,7 @@ abstract class Basic
 
         if (!empty($res['errcode'])) throw new InvalidResponseException($res['errmsg'], $res['errcode'], $res);
 
-        Cache::set($key, $res['access_token'], $res['expires_in'] - 300);
+        Cache::set($this->accessTokenCacheKey, $res['access_token'], $res['expires_in'] - 300);
 
         return $res['access_token'];
     }
@@ -98,6 +103,7 @@ abstract class Basic
 
         if (isset($response['errcode'])) {
             if (in_array($response['errcode'], $this->accessTokenErrorCode)) {
+                Cache::del($this->accessTokenCacheKey);
                 $response = call_user_func_array([$this, __FUNCTION__], func_get_args());
             } else {
                 throw new WechatOfficialResponseException($response['errmsg'], (int)$response['errcode']);
